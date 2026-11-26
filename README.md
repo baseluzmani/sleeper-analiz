@@ -38,6 +38,25 @@ streamlit run app.py
 
 Tarayicida `http://localhost:8501` acilir.
 
+## Mini PC'de surekli calistirma (systemd)
+
+Uygulama `deploy/sleeper-analiz.service` ile arka planda servis olarak calisir: mini PC acilinca baslar, cokerse yeniden baslar.
+
+```bash
+sudo cp deploy/sleeper-analiz.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sleeper-analiz
+```
+
+Adres: `http://<minipc-ip>:8501`
+
+| Ne yapmak istiyorsun | Komut |
+|---|---|
+| Durumu gor | `systemctl status sleeper-analiz` |
+| Loglari izle | `journalctl -u sleeper-analiz -f` |
+| Kod degisikliginden sonra yeniden baslat | `sudo systemctl restart sleeper-analiz` |
+| Durdur | `sudo systemctl stop sleeper-analiz` |
+
 ## Notlar
 
 - Siralama kurali: once galibiyet, esitlikte atilan puan. Tumenli (division) liglerde Sleeper uygulamasindan farkli cikabilir.

@@ -1,0 +1,8 @@
+# Streamlit ayarlari (streamlit run app.py bu dosyayi otomatik okur)
+[server]
+headless = true        # tarayici acmaya calisma (sunucuda calisiyoruz)
+address = "0.0.0.0"    # agdaki diger cihazlardan da erisilebilsin
+port = 8501
+
+[browser]
+gatherUsageStats = false

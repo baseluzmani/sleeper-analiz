@@ -1,0 +1,24 @@
+# systemd servisi: uygulamayi mini PC acildiginda baslatir,
+# cokerse otomatik yeniden baslatir.
+#
+# Kurulum (mini PC'de, repo klasorunde):
+#   sudo cp deploy/sleeper-analiz.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now sleeper-analiz
+#
+# Kullanici adin ya da klasor farkliysa asagidaki User ve yollari duzelt.
+
+[Unit]
+Description=Sleeper Analiz (Streamlit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ahmet
+WorkingDirectory=/home/ahmet/sleeper-analiz
+ExecStart=/home/ahmet/sleeper-analiz/.venv/bin/streamlit run app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
