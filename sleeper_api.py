@@ -156,6 +156,61 @@ def save_depth_chart_snapshot(players):
         json.dump(snapshot, f)
 
 
+# ---------------------------------------------------------------------------
+# 4) Istatistik ve projeksiyonlar
+#    NOT: Bu uc nokta Sleeper'in resmi belgelerinde yok ama Sleeper'in kendi
+#    uygulamasi bunlari kullaniyor. Bir gun degisirse burayi duzeltmek yeterli.
+#    Cevap: {player_id: {"pass_yd": 250, "rec": 5, ...}} (ham istatistikler)
+# ---------------------------------------------------------------------------
+def get_season_stats(season, season_type="regular"):
+    """Sezonun toplam istatistikleri (oyuncu basina)."""
+    return make_request(f"/stats/{SPORT}/{season_type}/{season}") or {}
+
+
+def get_week_stats(season, week, season_type="regular"):
+    """Tek bir haftanin istatistikleri."""
+    return make_request(f"/stats/{SPORT}/{season_type}/{season}/{week}") or {}
+
+
+def get_week_projections(season, week, season_type="regular"):
+    """Sleeper'in o hafta icin projeksiyonlari (tahmini istatistikler)."""
+    return make_request(f"/projections/{SPORT}/{season_type}/{season}/{week}") or {}
+
+
+def depth_chart_changes(days=7):
+    """
+    Kaydedilmis gunluk depth chart dosyalarini karsilastirir.
+
+    Dondurur: {player_id: degisim}
+      degisim > 0  -> oyuncu yukseldi (orn. 3. siradan 1. siraya: +2)
+      degisim < 0  -> oyuncu dustu
+    En az iki farkli gunun kaydi yoksa bos sozluk dondurur.
+    """
+    files = sorted(DEPTH_DIR.glob("depth_*.json"))[-(days + 1):]
+    if len(files) < 2:
+        return {}
+    with open(files[0], encoding="utf-8") as f:
+        old = json.load(f)
+    with open(files[-1], encoding="utf-8") as f:
+        new = json.load(f)
+
+    changes = {}
+    for pid, now in new.items():
+        before = old.get(pid)
+        if not before or before.get("team") != now.get("team"):
+            continue  # yeni oyuncu ya da takim degistirmis: karsilastirma anlamsiz
+        if before.get("dc_order") and now.get("dc_order"):
+            delta = before["dc_order"] - now["dc_order"]
+            if delta != 0:
+                changes[pid] = delta
+    return changes
+
+
+def depth_chart_history_days():
+    """Kac gunluk depth chart kaydi birikmis (arayuzde bilgi icin)."""
+    return len(list(DEPTH_DIR.glob("depth_*.json"))) if DEPTH_DIR.exists() else 0
+
+
 def get_trending_players(kind="add", lookback_hours=24, limit=25):
     """
     Son X saatte en cok eklenen (kind='add') ya da birakilan (kind='drop')
