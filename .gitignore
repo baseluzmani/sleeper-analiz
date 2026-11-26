@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Yerel veri onbellegi (oyuncu listesi ~15 MB, her gun yeniden indirilir)
+data/
+
+# Editor / OS
+.vscode/
+.DS_Store
