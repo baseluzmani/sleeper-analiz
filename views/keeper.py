@@ -35,47 +35,74 @@ names = [b["league"]["name"] for b in keeper_bundles]
 choice = st.selectbox("Lig", names)
 b = keeper_bundles[names.index(choice)]
 league, table = b["league"], b["table"]
-max_keepers = (league.get("settings") or {}).get("max_keepers") or 0
-
-c1, c2, c3 = st.columns(3)
-keepers = c1.number_input("Her takim kac oyuncu tutar?", 1, 40, int(max_keepers or 5),
-                          help=f"Ligin ayari: {max_keepers}")
-value_col = c2.selectbox("Deger olcusu", ["VORP", "PPG", "Toplam", "Son3"],
-                         help="Takimlarin kimi tutacagini bu olcuye gore tahmin ediyoruz. VORP: pozisyonunun yedek seviyesine gore mac basi fazla puan; farkli pozisyonlari adil karsilastirir.")
-only_useful = c3.toggle("Sadece takimima faydali olanlar", value=True)
-
+settings = league.get("settings") or {}
+max_keepers = settings.get("max_keepers") or 0
 positions = [p for p in pv.POSITION_ORDER if p in pv.league_positions(league)]
-position = st.segmented_control("Pozisyon", ["Tumu"] + positions, default="Tumu") or "Tumu"
 
+# ---------------------------------------------------------------------------
+# Kural ve olcu secimi
+# ---------------------------------------------------------------------------
+c1, c2, c3 = st.columns(3)
+rule_label = c1.radio("Keeper kurali", ["Her pozisyondan 1", "Toplam N oyuncu"], horizontal=True,
+                      help="Her pozisyondan 1: takim ayni pozisyondan iki oyuncu tutamaz (orn. 2 WR olmaz).")
+rule = "pozisyon" if rule_label.startswith("Her") else "toplam"
+if rule == "toplam":
+    total = c2.number_input("N", 1, 40, int(max_keepers or 8), help=f"Ligin ayari: {max_keepers}")
+else:
+    total = len(positions)
+    c2.metric("Takim basi keeper", len(positions), help=", ".join(positions))
+value_col = c3.selectbox("Deger olcusu", ["VORP", "PPG", "Toplam", "Son3"],
+                         help="Takimlarin kimi tutacagini bu olcuye gore tahmin ediyoruz. VORP: pozisyonunun "
+                              "yedek seviyesine gore mac basi fazla puan; farkli pozisyonlari adil karsilastirir.")
+
+marked = ka.mark_keepers(table, value_col, rule=rule, per_position=1, total=total)
 st.caption(
-    f"Varsayim: her rakip, **{value_col}** olcusune gore en iyi **{keepers}** oyuncusunu tutar, gerisini birakir. "
-    "Keeper maliyeti (draft turu) ve yas hesaba katilmiyor; liste bir aday listesidir."
+    f"Varsayim: her takim **{value_col}** olcusune gore "
+    + ("her pozisyondaki en iyi oyuncusunu tutar." if rule == "pozisyon" else f"en iyi **{total}** oyuncusunu tutar.")
+    + " Keeper maliyeti (draft turu) ve yas hesaba katilmiyor; bu bir tahmindir."
 )
 
-released = ka.likely_released(table, b["my_roster_id"], keepers, value_col)
-result = ka.fit_for_my_team(released, table, league, b["my_roster_id"], keepers, value_col)
+# ---------------------------------------------------------------------------
+# 1) Takimlarin olasi keeper'lari
+# ---------------------------------------------------------------------------
+st.subheader("Takimlarin olasi keeper'lari")
+grid = ka.keeper_grid(marked, positions)
+my_team = table.loc[table["roster_id"] == b["my_roster_id"], "Sahip"].dropna()
+my_team = my_team.iloc[0] if not my_team.empty else None
+st.dataframe(
+    grid.style.apply(
+        lambda r: ["background-color: rgba(255, 200, 0, 0.30)" if r["Takim"] == my_team else "" for _ in r], axis=1
+    ),
+    hide_index=True, width="stretch", height=min(40 + 35 * len(grid), 650),
+)
+st.caption("Parantez icindeki sayi VORP. Sari satir senin takimin.")
+
+# ---------------------------------------------------------------------------
+# 2) Birakilacak en degerli oyuncular
+# ---------------------------------------------------------------------------
+st.subheader("Birakilacak en degerli oyuncular")
+f1, f2 = st.columns([3, 1])
+position = f1.segmented_control("Pozisyon", ["Tumu"] + positions, default="Tumu") or "Tumu"
+only_useful = f2.toggle("Sadece takimima faydali olanlar", value=False)
+
+released = ka.released_players(marked, b["my_roster_id"])
+result = ka.fit_for_my_team(released, table, league, b["my_roster_id"], value_col)
 if only_useful:
     result = result[result["Faydali"]]
 if position != "Tumu":
     result = result[result["Poz"] == position]
+result = result.sort_values(value_col, ascending=False, na_position="last").head(150)
 
 st.metric("Aday oyuncu", len(result))
-cols = ["Oyuncu", "Poz", "NFL", "Yas", "Sahip", "Takim ici sira", "Mac", "VORP", "PPG", "Son3", "Toplam",
-        "Benim pozisyonda sirasi", "Esigim", "Katki"]
+cols = ["Oyuncu", "Poz", "NFL", "Yas", "Sahip", "Yerine tutulan", "Mac", "VORP", "PPG", "Son3", "Toplam",
+        "Bende kacinci olur", "Katki"]
 st.dataframe(
-    result[cols].style.format(precision=2, subset=["VORP", "PPG", "Son3", "Toplam", "Esigim", "Katki"])
-    .map(lambda v: "color: #1a9e4b; font-weight: 600" if v > 0 else "", subset=["Katki"]),
-    hide_index=True, width="stretch", height=550,
+    result[cols].style.format(precision=2, subset=["VORP", "PPG", "Son3", "Toplam", "Katki"])
+    .map(lambda v: "color: #1a9e4b; font-weight: 600" if pd.notna(v) and v > 0 else "", subset=["Katki"]),
+    hide_index=True, width="stretch", height=600,
     column_config={
-        "Takim ici sira": st.column_config.NumberColumn(help="Sahibinin kadrosunda degere gore kacinci (1 = en iyi)"),
-        "Benim pozisyonda sirasi": st.column_config.NumberColumn("Bende kacinci olur"),
-        "Esigim": st.column_config.NumberColumn(help="O pozisyonda ilk 11'e giren son oyuncumun degeri"),
-        "Katki": st.column_config.NumberColumn(help="Aday - esigim. Pozitifse ilk 11'imi guclendirir."),
+        "Yerine tutulan": st.column_config.TextColumn(help="Ayni takimda bu pozisyonda keeper olarak tahmin edilen oyuncu"),
+        "Bende kacinci olur": st.column_config.NumberColumn(help="Takimina gelse o pozisyonda kacinci olur"),
+        "Katki": st.column_config.NumberColumn(help="Aday - ilk 11'ine giren son oyuncunun degeri. Pozitifse ilk 11'ini guclendirir."),
     },
 )
-
-# Rakiplerin tahmini keeper listeleri
-with st.expander("Rakiplerin tahmini keeper listeleri"):
-    kept = ka.likely_kept(table, keepers, value_col)
-    for owner, grp in kept.sort_values(["Sahip", "Takim ici sira"]).groupby("Sahip", sort=True):
-        st.markdown(f"**{owner}**: " + ", ".join(f"{r.Oyuncu} ({r.Poz})" for r in grp.itertuples()))

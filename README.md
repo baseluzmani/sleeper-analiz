@@ -9,7 +9,7 @@ Sleeper fantasy football liglerini bir web arayuzunden incelemek icin kucuk bir 
 - **Depth chart gecmisi**: Oyuncu listesi her indirildiginde, her oyuncunun takimdaki depth chart sirasi `data/depth_charts/depth_YYYYMMDD.json` olarak saklanir. Waiver analizi bu gecmisi kullanacak.
 
 - **Waiver** sekmesi: liglerindeki bosta oyunculari yan yana karsilastirir. Pozisyon filtresi, "Takimimi goster" anahtari, her ligin kendi puanlamasina gore PPG / son 3 hafta / projeksiyon / VORP, depth chart sirasi ve degisimi (ΔDC), Sleeper trend (24 saatte eklenme sayisi). Her lig sekmesinde "bosta benim ilk 11'imden iyisi var mi" ozeti.
-- **Keeper Firsatlari** sekmesi: keeper liglerinde her rakibin en degerli N oyuncusunu tutacagini varsayip, birakilacak oyunculardan takimina katki yapacaklari listeler.
+- **Keeper Firsatlari** sekmesi: keeper kuralina gore (varsayilan: her pozisyondan 1 oyuncu) her takimin olasi keeper listesini tahmin eder ve takimlarin birakmak zorunda kalacagi en degerli oyunculari, senin takimina katkisiyla birlikte listeler.
 
 ### Kullanilan olculer
 
